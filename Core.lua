@@ -9,7 +9,7 @@ ns.defaults = {
     look = "frog",
     classicSize = true,
     classicGrey = false,
-    texture = "Interface\\AddOns\\FrogUI\\Media\\Bars\\Matte.tga", -- flat white without FrogUI
+    texture = FrogLib.Media.Bar("Matte"),
     width = 0,     -- 0: as wide as Blizzard's plate (the nameplate size setting decides)
     scale = 1,     -- the whole plate drawn bigger or smaller (0.5 to 2), its shape kept
     height = 10,
@@ -243,6 +243,7 @@ end
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:RegisterEvent("PLAYER_LOGIN")
+loader:RegisterEvent("PLAYER_LEVEL_UP") -- every level's colour is against yours
 loader:SetScript("OnEvent", function(_, event, addonName)
     if event == "ADDON_LOADED" and addonName == ADDON then
         FrogPlatesDB = FrogPlatesDB or {}
@@ -262,9 +263,13 @@ loader:SetScript("OnEvent", function(_, event, addonName)
             FrogPlatesDB.healthText = nil
         end
         FrogLib.Util.CopyDefaults(ns.defaults, FrogPlatesDB)
+        -- A Frog bar texture saved with another copy's path (FrogUI's, or another addon's FrogLib): this session's.
+        FrogPlatesDB.texture = FrogLib.Media.Fix(FrogPlatesDB.texture)
         ns.db = FrogPlatesDB
     elseif event == "PLAYER_LOGIN" then
         ns.Plates:Init()
+    elseif event == "PLAYER_LEVEL_UP" and ns.db then
+        C_Timer.After(0, function() ns.Plates:Refresh() end) -- once the new level reads back
     end
 end)
 

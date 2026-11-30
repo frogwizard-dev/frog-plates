@@ -38,12 +38,14 @@ local CLASSIC_COLORS = { hostile = { r = 1, g = 0, b = 0 }, neutral = { r = 1, g
 local Engine = FrogLib.Plates
 local BlizzardCast, OverFill, AlphaFrom = Engine.BlizzardCast, Engine.OverFill, Engine.AlphaFrom
 
--- A path inside an add-on that isn't loaded (FrogUI's textures, without FrogUI) can't be used.
-local Usable = FrogLib.Media.Usable
+-- A path inside an add-on that isn't loaded can't be used; one saved while the Frog textures came from FrogUI is
+-- FrogLib's copy now.
+local Usable, Fix = FrogLib.Media.Usable, FrogLib.Media.Fix
 
 local function Texture()
     if Classic() then return CLASSIC.bar end
-    return Usable(ns.db.texture) and ns.db.texture or WHITE
+    local path = Fix(ns.db.texture)
+    return Usable(path) and path or WHITE
 end
 
 ------------------------------------------------------------------------------
@@ -633,7 +635,7 @@ function Plates:UpdateName(plate)
         plate.skull:SetShown(skull)
         plate.level:SetShown(level ~= nil and not skull)
         if level and level > 0 then
-            local color = GetCreatureDifficultyColor and GetCreatureDifficultyColor(level) or { r = 1, g = 1, b = 1 }
+            local color = Unit.DifficultyColor(unit, level)
             plate.level:SetText(level)
             plate.level:SetTextColor(color.r, color.g, color.b)
         end
@@ -644,7 +646,7 @@ function Plates:UpdateName(plate)
         local text = level > 0 and tostring(level) or "??"
         local class = Safe(UnitClassification(unit))
         if class == "elite" or class == "rareelite" or class == "worldboss" then text = text .. "+" end
-        local color = (level > 0 and GetCreatureDifficultyColor) and GetCreatureDifficultyColor(level) or { r = 1, g = 0.2, b = 0.2 }
+        local color = Unit.DifficultyColor(unit, level)
         pcall(plate.name.SetFormattedText, plate.name, "%s %s", Color.Wrap(text, color.r, color.g, color.b), name)
     else
         pcall(plate.name.SetText, plate.name, name)
@@ -759,7 +761,10 @@ local skin = {
 -- Every plate again (after a settings change, or turning it on or off).
 function Plates:Refresh()
     local db = ns.db
-    Engine.AuraSettings({ auras = db.enabled and db.auras, allDebuffs = db.allDebuffs, auraScale = db.auraScale })
+    -- The game takes these debuff settings in at a reload (FrogLib writes them only then: see Plates.AuraSettings).
+    if Engine.AuraSettings({ auras = db.enabled and db.auras, allDebuffs = db.allDebuffs, auraScale = db.auraScale }) then
+        ns.Print("type /reload to see the debuff change: the game takes it in at a reload.")
+    end
     Engine.Refresh()
 end
 

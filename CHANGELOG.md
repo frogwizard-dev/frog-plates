@@ -1,5 +1,11 @@
 # FrogPlates
 
+## 0.3.4
+
+- Fixed: errors from Blizzard's nameplate code ("CompactUnitFrame.lua:1226: attempt to compare local 'health' (a secret number value, while execution tainted by ...)"), dozens at a time. Turning on Blizzard's debuff settings for you (debuffs on enemy plates, every debuff of yours) made every plate Blizzard set up afterwards run as if it were the addon's. These game settings are now written as you log out or reload, never while you play. After changing a debuff setting (shown, all of them, size), type /reload to see it (FrogPlates says so).
+- The Frog bar textures are in the bar texture list without FrogUI (FrogLib 1.20.0 carries them), and the default bar is Matte rather than flat white when FrogUI isn't loaded. A texture picked while FrogUI was on keeps showing.
+- The level is coloured red, orange, yellow, green or grey for how hard the mob is for you, asked of the game as its target frame does (with Classic's colours if the game's own are missing), and the colours change when you level.
+
 ## 0.3.3
 
 - Nothing runs every frame for the borders any more: the pixel edges and the Forever border stay on whole screen pixels however the plate grows, without being placed again.
