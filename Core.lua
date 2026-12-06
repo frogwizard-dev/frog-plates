@@ -48,6 +48,7 @@ ns.defaults = {
     threat = true,      -- colour by threat while you're on its threat list
     role = "auto",      -- "auto" (a tanking stance, form or aura), "tank" or "damage"
     threatText = true,  -- your lead (or how far behind), or your threat %, beside the bar
+    threatPercent = true, -- ... as the game's own threat % instead (130% = 30% ahead while tanking)
     otherAlpha = 0.7,   -- other plates' opacity while you have a target
     -- How your target stands out, in colors.target: an outline, arrows either side ("> bar <"), a
     -- soft glow, the classic look's glow (its opacity), and its plate scaled up by `scale`.
@@ -188,6 +189,7 @@ local function BuildTarget(page)
     right(UI.Checkbox(page, "Colour by threat while you're on its threat list", db, "threat"), 28)
     right(UI.Dropdown(page, "Are you tanking?", ROLES, db, "role"), 30)
     right(UI.Checkbox(page, "Beside the bar: your lead (or how far behind), else your %", db, "threatText"), 30)
+    right(UI.Checkbox(page, "... as the game's threat % (130% = 30% ahead)", db, "threatPercent"), 30)
     rightHead("Colours")
     Swatch(page, right, "Safe (on you, tanking)", "safe")
     Swatch(page, right, "Slipping / about to come", "warn")

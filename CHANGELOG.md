@@ -1,5 +1,9 @@
 # FrogPlates
 
+## 0.3.5
+
+- The threat text beside the bar can show the game's own threat %, the number Blizzard's target frame shows with threatShowNumeric on: 130% while you're tanking means you're 30% ahead of the next person, otherwise it's your share of what would pull it. It shows on every plate in combat, including ones where the game hides threat numbers from addons (until now those plates showed nothing). On by default. Turn off "... as the game's threat %" under Threat to get your lead back.
+
 ## 0.3.4
 
 - Fixed: errors from Blizzard's nameplate code ("CompactUnitFrame.lua:1226: attempt to compare local 'health' (a secret number value, while execution tainted by ...)"), dozens at a time. Turning on Blizzard's debuff settings for you (debuffs on enemy plates, every debuff of yours) made every plate Blizzard set up afterwards run as if it were the addon's. These game settings are now written as you log out or reload, never while you play. After changing a debuff setting (shown, all of them, size), type /reload to see it (FrogPlates says so).

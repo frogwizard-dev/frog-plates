@@ -190,6 +190,9 @@ local function Create(plate)
     plate.threat = textLayer:CreateFontString(nil, "OVERLAY")
     plate.threat:SetPoint("LEFT", bar, "RIGHT", 4, 0)
     plate.threat:SetShadowOffset(1, -1)
+    -- The game's threat % while you're not tanking (plate.threat has it while you are): FrogLib.Threat.SetPercentText.
+    plate.threatShare = textLayer:CreateFontString(nil, "OVERLAY")
+    plate.threatShare:SetShadowOffset(1, -1)
     -- The raid mark: an icon written into text (see UpdateMark), since which mark it is can be
     -- secret in combat.
     plate.mark = textLayer:CreateFontString(nil, "OVERLAY")
@@ -209,7 +212,7 @@ local function Create(plate)
     plate.quest:Hide()
 
     -- A black shadow under all the text (all there is with the outline set to "None").
-    for _, text in ipairs({ plate.name, plate.threat, plate.texts.left, plate.texts.center, plate.texts.right }) do
+    for _, text in ipairs({ plate.name, plate.threat, plate.threatShare, plate.texts.left, plate.texts.center, plate.texts.right }) do
         text:SetShadowColor(0, 0, 0, 1)
     end
 end
@@ -346,6 +349,8 @@ function Plates:PlaceSides(plate)
     plate.mark:SetPoint("RIGHT", plate.bar, "LEFT", -4 - left - room, 0)
     plate.threat:ClearAllPoints()
     plate.threat:SetPoint("LEFT", plate.bar, "RIGHT", 4 + right + room, 0)
+    plate.threatShare:ClearAllPoints()
+    plate.threatShare:SetPoint("LEFT", plate.bar, "RIGHT", 4 + right + room, 0)
 end
 
 -- The dragons' hole a little taller than the bar, its middle a little inside the bar's end, so the
@@ -446,6 +451,7 @@ function Plates:Layout(plate)
     ns.Media:SetNameFont(plate.name, db.font, db.nameSize, db.outline) -- names in other scripts draw too
     for _, text in pairs(plate.texts) do ns.Media:SetFont(text, db.font, db.textSize, db.outline) end
     ns.Media:SetFont(plate.threat, db.font, db.textSize, db.outline)
+    ns.Media:SetFont(plate.threatShare, db.font, db.textSize, db.outline)
 
     -- Blizzard's cast bar, under ours.
     local cast = BlizzardCast(unitFrame)
@@ -657,10 +663,21 @@ function Plates:UpdateColour(plate)
     plate.bar:SetStatusBarColor(Colour(plate.unit))
 end
 
+-- Your lead (FrogLib.Plates) or the game's own threat % (FrogLib.Threat), which shows on every plate even where the
+-- game hides the numbers from addons.
 function Plates:UpdateThreat(plate)
     local db = ns.db
-    local shown = db.threatText and Engine.ThreatText(plate.threat, plate.unit, db.colors)
+    local percent = db.threatText and db.threatPercent
+    local shown
+    if percent then
+        shown = FrogLib.Threat.SetPercentText(plate.threat, plate.threatShare, plate.unit)
+        if shown then Engine.NoteThreat(plate.unit) end -- for /fp threat
+    elseif db.threatText then
+        plate.threat:SetAlpha(1) -- the % may have hidden it
+        shown = Engine.ThreatText(plate.threat, plate.unit, db.colors)
+    end
     plate.threat:SetShown(shown and true or false)
+    plate.threatShare:SetShown(shown and percent and true or false)
 end
 
 -- Which mark a unit has can be secret in combat, so the number is never looked at: FrogLib.Icons
