@@ -70,6 +70,119 @@ local function Colour(unit)
 end
 
 ------------------------------------------------------------------------------
+-- Demoralizing Shout on your target (warriors): any warrior's, with its time left, left of the bar (past the raid mark)
+------------------------------------------------------------------------------
+
+-- Ranks 1 to 5, as Forever's spell table has them.
+local DEMO_SHOUT = { [1160] = true, [6190] = true, [11554] = true, [11555] = true, [11556] = true }
+
+-- Enemy debuffs are secret in combat, so the game's own aura container picks it out: the engine takes spell-ID filters
+-- for debuffs on units you can't assist (AuraContainerUtil.CanApplyIdentityCandidateFilters), and draws the icon and
+-- its time left where addons can't read them. One container, on "target"; it hears nothing while hidden. It can't move
+-- once set up, so it's pinned to a holder, which goes on your target's plate (taking its scale and fading).
+local demo = {} -- holder, container, plate (the one it's on), styled (its buttons' parts), size and font (as styled)
+
+local function Warrior()
+    local _, class = UnitClass("player")
+    return not issecret(class) and class == "WARRIOR"
+end
+
+-- The engine's buttons refuse addon code while auras are secret (after they're made): pcall'd, false when refused.
+local function StyleDemo(parts)
+    local size = ns.db.demoSize
+    local ok = pcall(parts.button.SetSize, parts.button, size, size)
+    local textSize = math.max(7, math.floor(size * 0.55 + 0.5))
+    ok = pcall(ns.Media.SetFont, ns.Media, parts.duration, ns.db.font, textSize, "OUTLINE") and ok
+    ok = pcall(ns.Media.SetFont, ns.Media, parts.stack, ns.db.font, textSize, "OUTLINE") and ok
+    return ok
+end
+
+local function DemoLayout(size)
+    return { elementWidth = size, elementHeight = size, elementSpacing = 0, lineSpacing = 0 }
+end
+
+-- Built the first time it's wanted; false when it can't be (not a warrior, or a client without aura containers).
+local function BuildDemo()
+    if demo.container then return true end
+    if demo.failed then return false end
+    demo.failed = true -- (asked once: your class won't change, and a container that won't build won't next time)
+    if not Warrior() then return false end
+    local AuraKit = FrogLib.Auras
+    local holder = CreateFrame("Frame", nil, UIParent)
+    -- Placed before the container is: one pinned to a frame with no place never shows an aura.
+    holder:SetSize(ns.db.demoSize, ns.db.demoSize)
+    holder:SetPoint("CENTER")
+    holder:Hide()
+    local container = AuraKit.NewContainer(holder)
+    if not container then return false end
+    container:SetPoint("TOPRIGHT", holder, "TOPRIGHT")
+    AuraKit.Flow(container, "TOPRIGHT", "LEFT", "DOWN")
+    demo.styled, demo.size, demo.font = {}, ns.db.demoSize, ns.db.font
+    local ok, message = pcall(container.AddAuraGroup, container, "demo", "HARMFUL", {
+        maxFrameCount = 1,
+        candidateFilters = { includeSpellIDs = DEMO_SHOUT },
+        layout = DemoLayout(demo.size),
+        initializeFrame = function(button)
+            demo.styled[#demo.styled + 1] = AuraKit.InitButton(button, { timerOnIcon = true, dispel = false,
+                shadow = true, style = StyleDemo })
+        end,
+    })
+    if not ok then
+        ns.Print("couldn't set up the Demoralizing Shout icon:", message)
+        AuraKit.Release(container)
+        return false
+    end
+    -- Its unit last: the engine only listens for aura events once the container has a group.
+    container:SetUnit("target")
+    demo.holder, demo.container, demo.failed = holder, container, nil
+    return true
+end
+
+-- Left of the bar where the raid mark goes (plate.markX, from PlaceSides), or past the mark while one shows (by its
+-- size: the mark's text can be secret in combat, so it isn't anchored to). Its bottom on the bar's, so a big icon grows
+-- up beside the name rather than down over the shield left of the cast bar.
+local function PlaceDemo(plate)
+    local x = plate.markX or -4
+    if plate.mark:IsShown() then x = x - ns.db.markSize - 2 end
+    demo.holder:ClearAllPoints()
+    demo.holder:SetPoint("BOTTOMRIGHT", plate.bar, "BOTTOMLEFT", x, 0)
+end
+
+-- Onto your target's plate (ours for it), or hidden when it has none (not an enemy, out of view) or it's switched off.
+local function AttachDemo(plate)
+    if not (plate and ns.db.demoShout and BuildDemo()) then
+        demo.plate = nil
+        if demo.holder then demo.holder:Hide() end
+        return
+    end
+    local holder, size = demo.holder, ns.db.demoSize
+    -- A new size or font: kept as done only once every button took it, so one refused in combat is tried again at
+    -- the next target.
+    if demo.size ~= size or demo.font ~= ns.db.font then
+        local ok = true
+        if demo.size ~= size then
+            ok = pcall(demo.container.SetAuraGroupLayout, demo.container, "demo", DemoLayout(size))
+        end
+        for _, parts in ipairs(demo.styled) do ok = StyleDemo(parts) and ok end
+        if ok then demo.size, demo.font = size, ns.db.font end
+    end
+    if demo.plate ~= plate then
+        demo.plate = plate
+        holder:SetParent(plate)
+        holder:SetFrameLevel(plate.bar:GetFrameLevel() + 5)
+    end
+    holder:SetSize(size, size)
+    PlaceDemo(plate)
+    -- The container hears its unit's aura changes, not the unit becoming someone else: looked at again by hand when
+    -- it was already up (going from one enemy to the next). Coming up, it looks by itself (its OnShow).
+    if holder:IsShown() then
+        pcall(demo.container.UpdateAllAuras, demo.container)
+    else
+        holder:Show()
+    end
+end
+
+------------------------------------------------------------------------------
 -- Our frame (plate: the engine's frame over Blizzard's plate, with plate.base and plate.slot)
 ------------------------------------------------------------------------------
 
@@ -345,8 +458,10 @@ function Plates:PlaceSides(plate)
     plate.arrowRight:ClearAllPoints()
     plate.arrowRight:SetPoint("LEFT", plate.bar, "RIGHT", gap + right, 0)
     local room = plate.arrows:IsShown() and (plate.arrowRoom or 0) or 0
+    plate.markX = -4 - left - room
     plate.mark:ClearAllPoints()
-    plate.mark:SetPoint("RIGHT", plate.bar, "LEFT", -4 - left - room, 0)
+    plate.mark:SetPoint("RIGHT", plate.bar, "LEFT", plate.markX, 0)
+    if demo.plate == plate then PlaceDemo(plate) end
     plate.threat:ClearAllPoints()
     plate.threat:SetPoint("LEFT", plate.bar, "RIGHT", 4 + right + room, 0)
     plate.threatShare:ClearAllPoints()
@@ -685,11 +800,19 @@ end
 function Plates:UpdateMark(plate)
     local shown = ns.db.raidMarks and Icons.RaidMark(plate.mark, plate.unit, ns.db.markSize) or false
     plate.mark:SetShown(shown)
+    if demo.plate == plate then PlaceDemo(plate) end
 end
 
 -- One plate's look as your target or not (target: your target's plate base, or nil).
 function Plates:TargetOne(plate, target)
     local isTarget = target == plate.base
+    -- The Demoralizing Shout icon off a plate that isn't your target's any more: a frame come back for someone else.
+    -- (In UpdateTarget's pass it goes straight to the new one after, without hiding in between.)
+    if isTarget then
+        demo.found = plate
+    elseif demo.plate == plate and not demo.pass then
+        AttachDemo(nil)
+    end
     local highlight = ns.db.highlight
     -- The classic look's own target glow over the bar, for either the outline or the glow.
     local classic = Classic()
@@ -708,7 +831,10 @@ end
 
 function Plates:UpdateTarget()
     local target = C_NamePlate.GetNamePlateForUnit("target")
+    demo.found, demo.pass = nil, true
     Engine.Each(function(plate) self:TargetOne(plate, target) end)
+    demo.pass = nil
+    AttachDemo(demo.found)
 end
 
 ------------------------------------------------------------------------------
@@ -775,8 +901,10 @@ local skin = {
     end,
 }
 
--- Every plate again (after a settings change, or turning it on or off).
+-- Every plate again (after a settings change, or turning it on or off); nothing before Init has put the skin on.
+local registered = false
 function Plates:Refresh()
+    if not registered then return end
     local db = ns.db
     -- The game takes these debuff settings in at a reload (FrogLib writes them only then: see Plates.AuraSettings).
     if Engine.AuraSettings({ auras = db.enabled and db.auras, allDebuffs = db.allDebuffs, auraScale = db.auraScale }) then
@@ -790,11 +918,16 @@ function Plates:ThreatReport()
     Engine.ThreatReport(ns.Print)
 end
 
+-- The skin onto FrogLib's engine, at login: true, or false and the addon already styling the plates.
 function Plates:Init()
-    local ok, other = Engine.Register(skin)
-    if not ok then
-        ns.Print(other .. " is already styling the nameplates; turn one of the two off.")
-        return
+    if not registered then
+        local ok, other = Engine.Register(skin)
+        if not ok then return false, other or "another addon" end
+        registered = true
+        local levels = CreateFrame("Frame")
+        levels:RegisterEvent("PLAYER_LEVEL_UP") -- every level's colour is against yours
+        levels:SetScript("OnEvent", function() C_Timer.After(0, function() Plates:Refresh() end) end) -- once it reads back
     end
     self:Refresh()
+    return true
 end

@@ -1,5 +1,9 @@
 # FrogPlates
 
+## 0.3.6
+
+- **Warriors**: any Demoralizing Shout on your target shows beside its plate (left of the bar, past the raid mark) with its time left, so you don't spend rage on another. It keeps working in combat, as the game itself picks the debuff out. On by default; Extras page, "Warriors", where its size is too.
+
 ## 0.3.5
 
 - The threat text beside the bar can show the game's own threat %, the number Blizzard's target frame shows with threatShowNumeric on: 130% while you're tanking means you're 30% ahead of the next person, otherwise it's your share of what would pull it. It shows on every plate in combat, including ones where the game hides threat numbers from addons (until now those plates showed nothing). On by default. Turn off "... as the game's threat %" under Threat to get your lead back.

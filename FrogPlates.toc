@@ -2,12 +2,14 @@
 ## Title: FrogPlates
 ## Category: Frog Wizard
 ## Notes: Minimal dark enemy nameplates to go with FrogUI: threat colours and your lead, cast bars, your debuffs, and a clear target.
-## Version: 0.3.5
+## Version: 0.3.6
 ## OptionalDeps: FrogUI
 ## SavedVariables: FrogPlatesDB
 ## IconTexture: Interface\Icons\INV_Misc_Toy_10
 ## AddonCompartmentFunc: FrogPlates_OnCompartmentClick
 
 Libs\FrogLib\FrogLib.xml
+Settings.lua
 Plates.lua
-Core.lua
+Options.lua
+Load.lua
